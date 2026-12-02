@@ -30,6 +30,69 @@ from check_live_review import (
 )
 
 
+CHECKOUT_SHA = "3d3c42e5aac5ba805825da76410c181273ba90b1"
+UPLOAD_PAGES_SHA = "fc324d3547104276b827a68afc52ff2a11cc49c9"
+DEPLOY_PAGES_SHA = "368f82528645a54fb793d4d04e342629a3f51346"
+ROOT = Path(__file__).resolve().parents[1]
+PAGES_WORKFLOW = ROOT / ".github/workflows/review-pages.yml"
+EXPECTED_PAGES_WORKFLOW = f"""name: Secure site review and Pages
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: review-pages-${{{{ github.ref }}}}
+  cancel-in-progress: false
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@{CHECKOUT_SHA} # v7
+        with:
+          persist-credentials: false
+      - run: node --check site-assets/site.js
+      - run: python3 scripts/test_live_review.py
+      - run: python3 scripts/stage_review.py _review
+      - run: python3 scripts/check_review.py _review
+      - uses: actions/upload-pages-artifact@{UPLOAD_PAGES_SHA} # v5
+        with:
+          path: _review
+  deploy:
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{{{ steps.deployment.outputs.page_url }}}}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@{DEPLOY_PAGES_SHA} # v5
+  verify_live:
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@{CHECKOUT_SHA} # v7
+        with:
+          persist-credentials: false
+          ref: ${{{{ github.sha }}}}
+      - run: python3 scripts/check_live_review.py --attempts 6 --delay 20
+"""
+
+
 class FakeResponse:
     def __init__(
         self,
@@ -224,8 +287,7 @@ class ArtifactTests(unittest.TestCase):
             )
 
     def test_workflow_keeps_live_requests_on_trusted_main_after_deploy(self) -> None:
-        root = Path(__file__).resolve().parents[1]
-        workflow = (root / ".github/workflows/review-pages.yml").read_text()
+        workflow = PAGES_WORKFLOW.read_text()
         self.assertIn("permissions:\n  contents: read", workflow)
         self.assertGreaterEqual(workflow.count("persist-credentials: false"), 2)
         self.assertIn("python3 scripts/test_live_review.py", workflow)
@@ -234,6 +296,12 @@ class ArtifactTests(unittest.TestCase):
         self.assertIn("python3 scripts/check_live_review.py", workflow)
         self.assertIn("--attempts 6 --delay 20", workflow)
         self.assertLess(workflow.index("id: deploy"), workflow.index("verify_live:"))
+
+    def test_complete_pages_workflow_contract_is_exact(self) -> None:
+        self.assertEqual(
+            PAGES_WORKFLOW.read_bytes(),
+            EXPECTED_PAGES_WORKFLOW.encode("utf-8"),
+        )
 
     def test_retry_arguments_are_bounded_before_network_access(self) -> None:
         for attempts, delay in ((0, 0), (13, 0), (1, -1), (1, 61)):
