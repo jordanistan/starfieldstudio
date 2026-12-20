@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ROOT / ".github/workflows/review-security.yml"
 CHECKOUT_SHA = "3d3c42e5aac5ba805825da76410c181273ba90b1"
 GITLEAKS_SHA = "e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e"
-CODEQL_SHA = "915412ff23e8b7659517e607487dbeae018f2934"
+CODEQL_SHA = "536ab0cf61cdc964bbc218ac93b5274e7c297b2c"
 EXPECTED_WORKFLOW = f"""name: Domain studio security
 on:
   pull_request:
@@ -48,11 +48,11 @@ jobs:
       - uses: actions/checkout@{CHECKOUT_SHA} # v7
         with:
           persist-credentials: false
-      - uses: github/codeql-action/init@{CODEQL_SHA} # v4.39.5
+      - uses: github/codeql-action/init@{CODEQL_SHA} # v4.39.7
         with:
           languages: javascript-typescript, python
           build-mode: none
-      - uses: github/codeql-action/analyze@{CODEQL_SHA} # v4.39.5
+      - uses: github/codeql-action/analyze@{CODEQL_SHA} # v4.39.7
 """
 
 
