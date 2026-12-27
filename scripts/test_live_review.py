@@ -31,7 +31,7 @@ from check_live_review import (
 
 
 CHECKOUT_SHA = "3d3c42e5aac5ba805825da76410c181273ba90b1"
-UPLOAD_PAGES_SHA = "fc324d3547104276b827a68afc52ff2a11cc49c9"
+UPLOAD_PAGES_SHA = "184611a949513b20f61dfa428290541c8711cfdf"
 DEPLOY_PAGES_SHA = "368f82528645a54fb793d4d04e342629a3f51346"
 ROOT = Path(__file__).resolve().parents[1]
 PAGES_WORKFLOW = ROOT / ".github/workflows/review-pages.yml"
@@ -59,7 +59,7 @@ jobs:
       - run: python3 scripts/test_live_review.py
       - run: python3 scripts/stage_review.py _review
       - run: python3 scripts/check_review.py _review
-      - uses: actions/upload-pages-artifact@{UPLOAD_PAGES_SHA} # v5
+      - uses: actions/upload-pages-artifact@{UPLOAD_PAGES_SHA} # v5.0.1
         with:
           path: _review
   deploy:
